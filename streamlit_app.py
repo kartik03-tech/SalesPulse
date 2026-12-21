@@ -1,0 +1,32 @@
+import streamlit as st, plotly.express as px
+from utils.common import *
+st.set_page_config(page_title="SalesPulse",page_icon="📊",layout="wide")
+style()
+df=load(); d=filters(df)
+st.title("SalesPulse"); st.caption("SALES & BUSINESS INTELLIGENCE | EXECUTIVE OVERVIEW")
+if d.empty: st.warning("No data for selected filters."); st.stop()
+rev=d.Sales.sum(); prof=d.Profit.sum()
+cols=st.columns(5)
+for c,(label,val) in zip(cols,[("REVENUE",f"${rev:,.0f}"),("PROFIT",f"${prof:,.0f}"),("ORDERS",f"{d.Order_ID.nunique():,}"),("CUSTOMERS",f"{d.Customer_ID.nunique():,}"),("MARGIN",f"{prof/rev:.1%}" if rev else "0%")]):
+ c.markdown(f'<div class="kpi"><small>{label}</small><h2>{val}</h2></div>',unsafe_allow_html=True)
+monthly=d.set_index("Order_Date").resample("MS").agg(Revenue=("Sales","sum"),Profit=("Profit","sum")).reset_index()
+a,b=st.columns([1.6,1])
+with a:
+ st.subheader("Revenue trend")
+ fig=px.area(monthly,x="Order_Date",y="Revenue",template="plotly_dark",color_discrete_sequence=["#38bdf8"])
+ fig.add_scatter(x=monthly.Order_Date,y=monthly.Profit,name="Profit",mode="lines",line=dict(color="#34d399"))
+ fig.update_layout(paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
+ st.plotly_chart(fig,use_container_width=True)
+with b:
+ st.subheader("Category mix")
+ c=d.groupby("Category",as_index=False).Sales.sum()
+ fig=px.pie(c,names="Category",values="Sales",hole=.6,template="plotly_dark")
+ fig.update_layout(paper_bgcolor="rgba(0,0,0,0)")
+ st.plotly_chart(fig,use_container_width=True)
+st.subheader("Regional performance")
+r=d.groupby("Region",as_index=False).agg(Revenue=("Sales","sum"),Profit=("Profit","sum"))
+fig=px.bar(r,x="Region",y="Revenue",color="Profit",template="plotly_dark",color_continuous_scale="Teal")
+fig.update_layout(paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)")
+st.plotly_chart(fig,use_container_width=True)
+st.info(f"Revenue leader: **{c.sort_values('Sales',ascending=False).iloc[0].Category}**. Regional revenue leader: **{r.sort_values('Revenue',ascending=False).iloc[0].Region}**.")
+st.caption("Portfolio demo: all transactions are synthetic, not actual company sales.")
